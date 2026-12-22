@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>System Check</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      background: #000;
+      color: #fff;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+    }
+    .screen.active { display: block; }
+
+    /* 1. Матрица + логи + глаз */
+    #s1 { background: #000; }
+    #matrix {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .logs {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 2;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #d1fae5;
+      text-shadow: 0 0 8px rgba(0, 0, 0, .95);
+      white-space: pre-wrap;
+      pointer-events: none;
+    }
+    .eye-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .eye {
+      width: 170px;
+      height: 90px;
+      border: 5px solid #fff;
+      border-radius: 50%;
+      position: relative;
+      background: #000;
+      box-shadow: 0 0 28px rgba(0, 0, 0, .95);
+      animation: pulseEye 1.8s ease-in-out infinite;
+    }
+    .eye::after {
+      content: "";
+      width: 38px;
+      height: 38px;
+      background: #fff;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    @keyframes pulseEye {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .noticed {
+      margin-top: 16px;
+      font-size: clamp(24px, 7vw, 36px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: rgba(0, 0, 0, .82);
+      padding: 6px 14px;
+      border: 1px solid rgba(255, 255, 255, .25);
+    }
+
+    /* 2. Синий экран */
+    #s2 {
+      background: #0018ff;
+      padding: 20px 14px 40px;
+      overflow-y: auto;
+    }
+    .bsod-wrap {
+      max-width: 460px;
+      margin: 18px auto 0;
+    }
+    .bsod-title-wrap {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .bsod-title {
+      display: inline-block;
+      background: #fff;
+      color: #0018ff;
+      font-weight: 700;
+      font-size: 19px;
+      padding: 4px 12px;
+    }
+    .bsod-box {
+      border: 2px solid #fff;
+      padding: 14px;
+      font-size: 16px;
+      line-height: 1.42;
+      margin-bottom: 14px;
+    }
+    .bsod-box p { margin: 0; }
+    .code-label {
+      text-align: center;
+      font-size: 17px;
+      margin: 14px 0 10px;
+    }
+    .code-input {
+      width: 100%;
+      height: 46px;
+      border: 2px solid #fff;
+      background: #fff;
+      color: #000;
+      font-size: 18px;
+      padding: 0 12px;
+      font-family: inherit;
+    }
+    .attempts-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+    .enter-btn {
+      background: #d9d9d9;
+      color: #000;
+      border: 2px solid #fff;
+      padding: 8px 14px;
+      font-size: 16px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .err-msg {
+      min-height: 22px;
+      margin-top: 10px;
+      font-size: 14px;
+      color: #fde047;
+    }
+    .current-id {
+      margin-top: 18px;
+      font-size: 13px;
+      opacity: .9;
+      letter-spacing: 1px;
+    }
+
+    /* 3. Красный финал */
+    #s3 {
+      background: #090101;
+    }
+    .red-center {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .red-glow {
+      color: #ff2424;
+      font-size: clamp(32px, 9vw, 56px);
+      font-weight: 900;
+      line-height: 1.15;
+      text-shadow: 0 0 24px rgba(255, 36, 36, .9);
+    }
+  </style>
+</head>
+<body>
+  <div id="s1" class="screen active">
+    <canvas id="matrix"></canvas>
+    <div id="logs" class="logs"></div>
+    <div class="eye-wrap">
+      <div class="eye"></div>
+      <div class="noticed">ВАС ЗАМЕТИЛИ</div>
+    </div>
+  </div>
+
+  <div id="s2" class="screen">
+    <div class="bsod-wrap">
+      <div class="bsod-title-wrap">
+        <div class="bsod-title">Ваш телефон зашифрован!</div>
+      </div>
+
+      <div class="bsod-box">
+        <p>
+          Упс! Вы подверглись масштабной хакерской атаке и теперь Ваш телефон
+          заблокирован, а все файлы на нём зашифрованы хакерской группировкой.
+          Любые действия, связанные с попыткой обмануть систему, нанесут
+          непоправимый вред Вашему телефону и приведут к потере всех файлов без
+          возможности восстановления. У вас есть <span id="attempts-text">10</span>
+          попыток, чтобы ввести код.
+        </p>
+      </div>
+
+      <div class="code-label">Введите код разблокировки:</div>
+      <input id="code" class="code-input" type="text" autocomplete="off" placeholder="" />
+
+      <div class="attempts-row">
+        <span>Осталось попыток: <span id="attempts-left">10</span></span>
+        <button id="ok" class="enter-btn" type="button">Enter [Ввод]</button>
+      </div>
+
+      <div id="err" class="err-msg"></div>
+      <div class="current-id">Current ID: 42CA40BJ-JEAA-4</div>
+    </div>
+  </div>
+
+  <div id="s3" class="screen">
+    <div class="red-center">
+      <div class="red-glow">НЕ ВЫЙДЕШЬ,<br>ДУРАЛЕЙ!</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("matrix");
+    const ctx = canvas.getContext("2d");
+    const chars = "0123456789ABCDEF#$%&*+-/<>=?@";
+    const fontSize = 16;
+    let columns = 0;
+    let drops = [];
+
+    function resizeMatrix() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, () => Math.random() * (canvas.height / fontSize));
+    }
+    resizeMatrix();
+    window.addEventListener("resize", resizeMatrix);
+
+    function drawMatrix() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.08)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = fontSize + "px monospace";
+
+      for (let i = 0; i < drops.length; i++) {
+        const ch = chars[Math.floor(Math.random() * chars.length)];
+        const x = i * fontSize;
+        const y = drops[i] * fontSize;
+
+        ctx.fillStyle = Math.random() > 0.92 ? "#bbf7d0" : "#22c55e";
+        ctx.fillText(ch, x, y);
+
+        if (y > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i] += 0.85;
+      }
+    }
+    const matrixInterval = setInterval(drawMatrix, 35);
+
+    const lines = [
+      "Boot error: 0x08163764",
+      "Boot error: 0x08914612",
+      "Boot error: 0x05824436",
+      "Boot error: 0x03343208",
+      "Memory section at address 0x0424* is locked!",
+      "Service UXCryptor started."
+    ];
+    const logsEl = document.getElementById("logs");
+    let li = 0;
+    const logTimer = setInterval(() => {
+      logsEl.textContent += lines[li++] + "\n";
+      if (li >= lines.length) {
+        clearInterval(logTimer);
+        setTimeout(() => {
+          clearInterval(matrixInterval);
+          show("s2");
+        }, 2200);
+      }
+    }, 550);
+
+    function show(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    let attempts = 10;
+    const okBtn = document.getElementById("ok");
+    const codeInput = document.getElementById("code");
+    const errEl = document.getElementById("err");
+
+    okBtn.addEventListener("click", () => {
+      const val = codeInput.value.trim();
+      if (val === "0000" || val === "1337") {
+        show("s3");
+        return;
+      }
+      attempts = Math.max(0, attempts - 1);
+      document.getElementById("attempts-left").textContent = attempts;
+      document.getElementById("attempts-text").textContent = attempts;
+      if (attempts === 0) {
+        show("s3");
+      } else {
+        errEl.textContent = "Неверный код.";
+      }
+    });
+  </script>
+</body>
+</html>
